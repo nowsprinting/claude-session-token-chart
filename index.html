@@ -18,9 +18,8 @@
   #app { display: none; padding: 24px 32px; }
   body.loaded #app { display: block; }
   header { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
-  #title { color: var(--muted); }
   #side { min-width: 340px; }
-  .toggle { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .toggle { display: flex; align-items: center; gap: 8px; }
   .toggle input { width: 36px; height: 20px; accent-color: var(--w5m); }
   table { border-collapse: collapse; margin-left: auto; font-variant-numeric: tabular-nums; }
   td { padding: 2px 0 2px 12px; }
@@ -47,9 +46,8 @@
 <div id="drop">セッションの .jsonl と、同じ名前のフォルダ（subagents/ が入ってるもの）をここにドロップ</div>
 <div id="app">
   <header>
-    <div id="title"></div>
+    <label class="toggle"><input id="cost" type="checkbox"> Show estimated cost (USD)</label>
     <div id="side">
-      <label class="toggle"><input id="cost" type="checkbox"> Cost</label>
       <table id="totals"></table>
       <div id="warn"></div>
     </div>
@@ -293,7 +291,6 @@ if (typeof document !== 'undefined') {
     data = buildSegments(lines, metas);
     if (!data.segs.length) { status('API レスポンスが見つからなかったよ'); return; }
     status('');
-    $('title').textContent = `${files.filter(f => f.name.endsWith('.jsonl')).length} files · ${data.agents} subagents · ${data.segs.length} bars`;
     document.body.classList.add('loaded');
     render();
   }
