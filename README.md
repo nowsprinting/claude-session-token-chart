@@ -1,4 +1,4 @@
-# Claude session token chart
+# Claude Session Token Chart
 
 ## 棒グラフの分け方
 
