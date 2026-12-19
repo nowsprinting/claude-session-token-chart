@@ -6,7 +6,7 @@ Charts how a Claude Code session and its subagents spent tokens and cost, as a s
 
 ### Standalone HTML
 
-Open [https://nowsprinting.github.io/claude-session-token-chart/](https://nowsprinting.github.io/claude-session-token-chart/) in a browser, or download [skills/token-chart/assets/index.html](skills/token-chart/assets/index.html) and open it.
+Open [nowsprinting.github.io/claude-session-token-chart/](https://nowsprinting.github.io/claude-session-token-chart/) in a browser, or download [index.html](skills/token-chart/assets/index.html) and open it.
 Then drag and drop a session's .jsonl file under `~/.claude/projects/` and the folder of the same name onto the page.
 
 ### Claude Code plugin
@@ -57,4 +57,4 @@ Hover over a bar or a line to see its summary.
 
 - The unit price of each model is copied from the official [Pricing](https://platform.claude.com/docs/en/about-claude/pricing) page as of 2026-12-17; update `PRICE` in the HTML when prices change.
 - The cost also includes 2x for fast mode and 1.1x for `inference_geo: "us"`, which are not yet verified.
-- The chart's colors are inspired by [https://www.docswell.com/s/UnityJapan/ZR8RM3-2026-11-16-234500](https://www.docswell.com/s/UnityJapan/ZR8RM3-2026-11-16-234500).
+- The chart's colors are inspired by [www.docswell.com/s/UnityJapan/ZR8RM3-2026-11-16-234500](https://www.docswell.com/s/UnityJapan/ZR8RM3-2026-11-16-234500).
