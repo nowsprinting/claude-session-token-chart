@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Write a copy of the token chart with a session or subagent embedded, and open it in the browser.
+"""Write a copy of the token chart with a session or subagent embedded, and print its path.
 
 Usage: embed.py <session id | path to a session's or subagent's .jsonl>
 """
-import glob, json, os, subprocess, sys, tempfile
+import glob, json, os, sys, tempfile
 
 if len(sys.argv) != 2:
     sys.exit(__doc__.strip())
@@ -32,5 +32,4 @@ page = page.replace('<script>', f'<script>const EMBED = {data};</script>\n<scrip
 out = os.path.join(tempfile.gettempdir(), f'token-chart-{os.path.basename(stem)}.html')
 with open(out, 'w', encoding='utf-8') as f:
     f.write(page)
-subprocess.run(['open', out], check=True)
 print(out)

@@ -24,5 +24,7 @@ When more than one file fits the argument, ask the user which one.
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/token-chart/scripts/embed.py" "<session id or .jsonl path>"
 ```
 
-The script embeds the `.jsonl`, its `.meta.json` and its folder of subagents into a copy of the chart, opens it with `open`, and prints its path.
-Done when it exits 0: reply with which session or subagent it charted, and the printed path.
+The script embeds the `.jsonl`, its `.meta.json` and its folder of subagents into a copy of the chart, and prints the copy's path.
+
+Open that path in the default browser with the platform's command: `open` on macOS, `start ""` on Windows, `xdg-open` on Linux.
+Done when the browser opens it: reply with which session or subagent it charted, and the path.
