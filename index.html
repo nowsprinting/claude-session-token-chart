@@ -143,7 +143,41 @@ function addResp(s, l) {
 const later = (a, b) => (a > b ? a : b);
 const byStart = (a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0);
 
-// Main: one bar per stretch ending in a response that shows text to the user. Subagent: one bar per agent.
+// One bar per stretch ending in a response that shows text.
+function splitByText(ls, segs, mk, onPrompt) {
+  const owner = new Map();
+  let cur = null, closeOnNext = false;
+  const close = () => { if (cur && cur.resp.size) segs.push(cur); cur = null; closeOnNext = false; };
+  for (const l of ls) {
+    if (onPrompt && isPrompt(l)) { close(); cur = onPrompt(l); continue; }
+    if (l.type !== 'assistant' || !l.message) { if (cur) cur.end = later(cur.end, l.timestamp); continue; }
+    const id = l.message.id || l.uuid;
+    let s = owner.get(id);
+    if (!s) {
+      if (closeOnNext) close();
+      if (!cur) cur = mk(l.timestamp);
+      s = cur; owner.set(id, s);
+    }
+    addResp(s, l);
+    s.end = later(s.end, l.timestamp);
+    const t = textOf(l.message.content);
+    if (t.trim()) { s.text = s.text ? s.text + '\n' + t : t; if (s === cur) closeOnNext = true; }
+  }
+  close();
+}
+const zeros = () => Object.fromEntries(KEYS.map(k => [k, 0]));
+// A subagent's bars stay together at the subagent's start so parallel agents do not interleave.
+function keepAgentsTogether(xs) {
+  const byAgent = new Map(), units = [];
+  for (const x of xs) {
+    const a = (x.seg || x).agent;
+    if (!a) { units.push({ start: x.start, xs: [x] }); continue; }
+    if (!byAgent.has(a)) units.push(byAgent.set(a, { start: a.start, xs: [] }).get(a));
+    byAgent.get(a).xs.push(x);
+  }
+  return units.sort(byStart).flatMap(u => u.xs);
+}
+
 function buildSegments(lines, metas) {
   const seenUuid = new Set(), groups = new Map();
   for (const l of lines) {
@@ -158,32 +192,16 @@ function buildSegments(lines, metas) {
   for (const [g, ls] of groups) {
     if (g.startsWith('agent:')) {
       const id = g.slice(6), meta = metas[id] || {};
-      const s = newSeg('subagent', ls[0].timestamp, '');
-      s.text = meta.description || '(no .meta.json) agent-' + id;
-      for (const l of ls) { s.end = later(s.end, l.timestamp); if (l.type === 'assistant' && l.message) addResp(s, l); }
-      if (s.resp.size) segs.push(s);
+      const agent = Object.assign(newSeg('subagent', ls[0].timestamp, ''), { tok: zeros(), usd: zeros() });
+      agent.text = meta.description || '(no .meta.json) agent-' + id;
+      for (const l of ls) agent.end = later(agent.end, l.timestamp);
+      splitByText(ls, segs, ts => Object.assign(newSeg('subagent', ts, ''), { agent }));
       continue;
     }
-    const owner = new Map();
     turnNo++;
-    let cur = null, user = '', closeOnNext = false;
-    const close = () => { if (cur && cur.resp.size) segs.push(cur); cur = null; closeOnNext = false; };
-    for (const l of ls) {
-      if (isPrompt(l)) { close(); turnNo++; user = textOf(l.message.content); cur = newSeg('main', l.timestamp, user); cur.turn = turnNo; continue; }
-      if (l.type !== 'assistant' || !l.message) { if (cur) cur.end = later(cur.end, l.timestamp); continue; }
-      const id = l.message.id || l.uuid;
-      let s = owner.get(id);
-      if (!s) {
-        if (closeOnNext) close();
-        if (!cur) { cur = newSeg('main', l.timestamp, user); cur.turn = turnNo; }
-        s = cur; owner.set(id, s);
-      }
-      addResp(s, l);
-      s.end = later(s.end, l.timestamp);
-      const t = textOf(l.message.content);
-      if (t.trim()) { s.text = s.text ? s.text + '\n' + t : t; if (s === cur) closeOnNext = true; }
-    }
-    close();
+    let user = '';
+    const mk = ts => Object.assign(newSeg('main', ts, user), { turn: turnNo });
+    splitByText(ls, segs, mk, l => { turnNo++; user = textOf(l.message.content); return mk(l.timestamp); });
   }
   const agents = [...groups.keys()].filter(g => g.startsWith('agent:')).length;
   const spawned = lines.some(l => !l.isSidechain && l.type === 'assistant' && Array.isArray(l.message && l.message.content)
@@ -201,6 +219,9 @@ function buildSegments(lines, metas) {
         for (const k of KEYS) { r.tok[k] += p.tok[k]; r.usd[k] += c[k]; s.tok[k] += p.tok[k]; s.usd[k] += c[k]; }
       }
     }
+    if (!s.agent) continue;
+    for (const k of KEYS) { s.agent.tok[k] += s.tok[k]; s.agent.usd[k] += s.usd[k]; }
+    for (const f of ['models', 'advisors', 'efforts']) for (const v of s[f]) s.agent[f].add(v);
   }
   segs.sort(byStart);
   // Turn: main segments from one prompt to the next, plus the subagents started in between.
@@ -210,20 +231,20 @@ function buildSegments(lines, metas) {
     if (s.kind === 'main' && (!turn || turn.no !== s.turn)) turns.push(turn = Object.assign(newSeg('turn', s.start, s.user), { no: s.turn,
       tok: Object.fromEntries(KEYS.map(k => [k, 0])), usd: Object.fromEntries(KEYS.map(k => [k, 0])) }));
     if (!turn) continue;
-    s.turnOf = turn;
-    if (s.kind === 'main' && s.text) turn.text = s.text;
-    turn.end = later(turn.end, s.end);
-    for (const k of KEYS) { turn.tok[k] += s.tok[k]; turn.usd[k] += s.usd[k]; }
-    for (const f of ['models', 'advisors', 'efforts']) for (const v of s[f]) turn[f].add(v);
+    // A subagent's later bars may start after the next prompt, yet belong to the turn that started it.
+    const t = s.agent ? (s.agent.turnOf ||= turn) : turn;
+    s.turnOf = t;
+    if (s.kind === 'main' && s.text) t.text = s.text;
+    t.end = later(t.end, s.end);
+    for (const k of KEYS) { t.tok[k] += s.tok[k]; t.usd[k] += s.usd[k]; }
+    for (const f of ['models', 'advisors', 'efforts']) for (const v of s[f]) t[f].add(v);
   }
-  // Requests: main ones by their own time; a subagent's stay together at the subagent's start so parallel agents do not interleave.
-  const units = segs.flatMap(s => {
+  const reqs = keepAgentsTogether(segs.flatMap(s => {
     const rs = [...s.resp.values()].sort(byStart);
     rs.forEach((r, i) => Object.assign(r, { n: i + 1, of: rs.length, user: s.user, text: s.text }));
-    return s.kind === 'subagent' ? [{ start: s.start, rs }] : rs.map(r => ({ start: r.start, rs: [r] }));
-  });
-  const reqs = units.sort(byStart).flatMap(u => u.rs);
-  return { segs, reqs, turns, unknown, agents, missingAgents: spawned && !agents };
+    return rs;
+  }));
+  return { segs: keepAgentsTogether(segs), reqs, turns, unknown, agents, missingAgents: spawned && !agents };
 }
 
 if (typeof module !== 'undefined') module.exports = { buildSegments, KEYS };
@@ -283,7 +304,7 @@ if (typeof document !== 'undefined') {
     bars.forEach((s, i) => {
       const x = padL + i * slot + (slot - barW) / 2;
       const owner = s.seg || s;
-      extend(0, owner.kind === 'subagent' && owner, i);
+      extend(0, owner.agent, i);
       extend(1, owner.turnOf, i);
       let acc = 0, rects = '';
       for (const k of KEYS) {
@@ -312,13 +333,12 @@ if (typeof document !== 'undefined') {
       const blocks = s.blocks.map(b => (b.type === 'tool_use' ? b.name : b.type)).join(' → ') || '(no content)';
       req = `<div class="k">REQUEST ${s.n} / ${s.of}</div><div class="msg">${esc(blocks + (s.msg.stop_reason ? ' · ' + s.msg.stop_reason : ''))}</div>`;
     }
-    if (s.kind === 'subagent') {
-      rows.push(`<div class="k">subagent</div><div class="msg">${esc(s.text)}</div>`, req);
-    } else {
-      rows.push(`<div class="k">USER</div><div class="msg">${esc(cut(oneLine((s.user || '').replace(/<command-message>[\s\S]*?<\/command-message>|<\/?command-(name|args)>/g, '')), 400))}</div>`, req);
-      // TEXT belongs to the segment's last request, so the requests before it would show text they did not produce.
-      if (!s.seg || s.n === s.of) rows.push(`<div class="k">TEXT</div><div class="msg">${esc(cut(oneLine(s.text || '(none)'), 400))}</div>`);
-    }
+    const agent = (s.seg || s).agent;
+    if (s.kind === 'subagent') rows.push(`<div class="k">subagent</div><div class="msg">${esc((agent || s).text)}</div>`, req);
+    else rows.push(`<div class="k">USER</div><div class="msg">${esc(cut(oneLine((s.user || '').replace(/<command-message>[\s\S]*?<\/command-message>|<\/?command-(name|args)>/g, '')), 400))}</div>`, req);
+    // TEXT belongs to the segment's last request, so the requests before it would show text they did not produce.
+    // The subagent line has no TEXT of its own: its description stands in for it.
+    if ((s.kind !== 'subagent' || agent) && (!s.seg || s.n === s.of)) rows.push(`<div class="k">TEXT</div><div class="msg">${esc(cut(oneLine(s.text || '(none)'), 400))}</div>`);
     const kv = [['start', new Date(s.start).toLocaleString()], ['duration', dur(new Date(s.end) - new Date(s.start))],
       ['model', [...s.models].join(', ')]];
     if (s.advisors.size) kv.push(['advisor', [...s.advisors].join(', ')]);
