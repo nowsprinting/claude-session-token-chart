@@ -9,7 +9,7 @@
 /plugin install session-token-chart@nowsprinting-claude-session-token-chart
 ```
 
-`/token-chart` でカレントセッション、`/token-chart <session id または .jsonl のパス>` で指定したセッションのチャートをブラウザで開く。
+`/token-chart` でカレントセッション、`/token-chart <セッションやサブエージェントの指定>` で指定したもののチャートをブラウザで開く。
 
 ### HTML 単体
 
