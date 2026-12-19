@@ -342,7 +342,7 @@ if (typeof document !== 'undefined') {
     }
     const agent = (s.seg || s).agent;
     if (s.kind === 'subagent') rows.push(`<div class="k">subagent</div><div class="msg">${esc((agent || s).text)}</div>`, req);
-    else rows.push(`<div class="k">USER</div><div class="msg">${esc(cut(oneLine((s.user || '').replace(/<command-message>[\s\S]*?<\/command-message>|<\/?command-(name|args)>/g, '')), 400))}</div>`, req);
+    else rows.push(`<div class="k">USER</div><div class="msg">${esc(cut(oneLine((s.user || '').replace(/<command-message>[\s\S]*?<\/command-message>|<\/?[A-Za-z][\w-]*(?:\s[^>]*)?>/g, '')), 400))}</div>`, req);
     // TEXT belongs to the segment's last request, so the requests before it would show text they did not produce.
     // The subagent line has no TEXT of its own: its description stands in for it.
     if ((s.kind !== 'subagent' || agent) && (!s.seg || s.n === s.of) && (!s.its || s.it === s.its)) rows.push(`<div class="k">TEXT</div><div class="msg">${esc(cut(oneLine(s.text || '(none)'), 400))}</div>`);
