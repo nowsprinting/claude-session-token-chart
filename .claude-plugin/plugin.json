@@ -1,6 +1,7 @@
 {
   "name": "session-token-chart",
   "description": "Chart how a Claude Code session and its subagents spent tokens and cost.",
+  "license": "MIT",
   "author": {
     "name": "Koji Hasegawa",
     "url": "https://github.com/nowsprinting"
