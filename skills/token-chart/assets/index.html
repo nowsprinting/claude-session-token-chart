@@ -92,7 +92,7 @@ function usageParts(msg) {
   return its.map(it => {
     const cc = it.cache_creation;
     return {
-      model: it.model || msg.model, advisor: it.type === 'advisor_message',
+      model: it.model || msg.model, type: it.type || 'message', advisor: it.type === 'advisor_message',
       fast: u.speed === 'fast' && it.type !== 'advisor_message', us: u.inference_geo === 'us',
       tok: {
         cache_read: it.cache_read_input_tokens || 0, input: it.input_tokens || 0,
@@ -214,11 +214,16 @@ function buildSegments(lines, metas) {
     for (const r of s.resp.values()) {
       r.tok = Object.fromEntries(KEYS.map(k => [k, 0]));
       r.usd = Object.fromEntries(KEYS.map(k => [k, 0]));
-      for (const p of usageParts(r.msg)) {
+      const parts = usageParts(r.msg);
+      // Iterations run inside the request and carry no times, so each takes the request's times.
+      r.iters = parts.length > 1 ? parts.map((p, j) => ({ kind: s.kind, seg: s, start: r.start, end: r.end, msg: r.msg, blocks: r.blocks,
+        it: j + 1, its: parts.length, type: p.type, models: new Set(p.model && p.model !== '<synthetic>' ? [p.model] : []),
+        advisors: new Set(), efforts: p.advisor ? new Set() : r.efforts, tok: zeros(), usd: zeros() })) : null;
+      parts.forEach((p, j) => {
         if (p.advisor && p.model) { s.advisors.add(p.model); r.advisors.add(p.model); }
-        const c = partCost(p, unknown);
-        for (const k of KEYS) { r.tok[k] += p.tok[k]; r.usd[k] += c[k]; s.tok[k] += p.tok[k]; s.usd[k] += c[k]; }
-      }
+        const c = partCost(p, unknown), t = r.iters ? r.iters[j] : r;
+        for (const k of KEYS) { t.tok[k] += p.tok[k]; t.usd[k] += c[k]; s.tok[k] += p.tok[k]; s.usd[k] += c[k]; }
+      });
     }
     if (!s.agent) continue;
     for (const k of KEYS) { s.agent.tok[k] += s.tok[k]; s.agent.usd[k] += s.usd[k]; }
@@ -242,8 +247,8 @@ function buildSegments(lines, metas) {
   }
   const reqs = keepAgentsTogether(segs.flatMap(s => {
     const rs = [...s.resp.values()].sort(byStart);
-    rs.forEach((r, i) => Object.assign(r, { n: i + 1, of: rs.length, user: s.user, text: s.text }));
-    return rs;
+    // A request with iterations shows one bar per iteration, numbered as that one request.
+    return rs.flatMap((r, i) => (r.iters || [r]).map(x => Object.assign(x, { n: i + 1, of: rs.length, user: s.user, text: s.text })));
   }));
   return { segs: keepAgentsTogether(segs), reqs, turns, unknown, agents, missingAgents: spawned && !agents };
 }
@@ -332,14 +337,15 @@ if (typeof document !== 'undefined') {
     let req = '';
     if (s.seg) {
       const blocks = s.blocks.map(b => (b.type === 'tool_use' ? b.name : b.type)).join(' → ') || '(no content)';
-      req = `<div class="k">REQUEST ${s.n} / ${s.of}</div><div class="msg">${esc(blocks + (s.msg.stop_reason ? ' · ' + s.msg.stop_reason : ''))}</div>`;
+      const it = s.its ? ` · ITERATION ${s.it} / ${s.its} (${s.type})` : '';
+      req = `<div class="k">REQUEST ${s.n} / ${s.of}${esc(it)}</div><div class="msg">${esc(blocks + (s.msg.stop_reason ? ' · ' + s.msg.stop_reason : ''))}</div>`;
     }
     const agent = (s.seg || s).agent;
     if (s.kind === 'subagent') rows.push(`<div class="k">subagent</div><div class="msg">${esc((agent || s).text)}</div>`, req);
     else rows.push(`<div class="k">USER</div><div class="msg">${esc(cut(oneLine((s.user || '').replace(/<command-message>[\s\S]*?<\/command-message>|<\/?command-(name|args)>/g, '')), 400))}</div>`, req);
     // TEXT belongs to the segment's last request, so the requests before it would show text they did not produce.
     // The subagent line has no TEXT of its own: its description stands in for it.
-    if ((s.kind !== 'subagent' || agent) && (!s.seg || s.n === s.of)) rows.push(`<div class="k">TEXT</div><div class="msg">${esc(cut(oneLine(s.text || '(none)'), 400))}</div>`);
+    if ((s.kind !== 'subagent' || agent) && (!s.seg || s.n === s.of) && (!s.its || s.it === s.its)) rows.push(`<div class="k">TEXT</div><div class="msg">${esc(cut(oneLine(s.text || '(none)'), 400))}</div>`);
     const kv = [['start', new Date(s.start).toLocaleString()], ['duration', dur(new Date(s.end) - new Date(s.start))],
       ['model', [...s.models].join(', ')]];
     if (s.advisors.size) kv.push(['advisor', [...s.advisors].join(', ')]);
