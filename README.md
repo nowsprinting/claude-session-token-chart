@@ -13,7 +13,7 @@
 
 ### HTML 単体
 
-[skills/token-chart/index.html](skills/token-chart/index.html) をブラウザで開いて、セッションの .jsonl と同じ名前のフォルダをドロップする。
+[skills/token-chart/assets/index.html](skills/token-chart/assets/index.html) をブラウザで開いて、セッションの .jsonl と同じ名前のフォルダをドロップする。
 
 ## 棒グラフの分け方
 

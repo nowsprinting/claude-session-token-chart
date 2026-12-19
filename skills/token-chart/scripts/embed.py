@@ -25,7 +25,7 @@ stem = path[:-len('.jsonl')]
 files = [path, stem + '.meta.json'] + sorted(glob.glob(os.path.join(stem, 'subagents', '**', '*'), recursive=True))
 embed = [{'name': os.path.basename(f), 'text': open(f, encoding='utf-8').read()}
          for f in files if f.endswith(('.jsonl', '.meta.json')) and os.path.isfile(f)]
-page = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'index.html'), encoding='utf-8').read()
+page = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'index.html'), encoding='utf-8').read()
 # '<' is escaped so a "</script>" inside the session cannot close the tag.
 data = json.dumps(embed).replace('<', '\\u003c')
 page = page.replace('<script>', f'<script>const EMBED = {data};</script>\n<script>', 1)
