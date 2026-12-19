@@ -1,41 +1,60 @@
 # Claude Session Token Chart
 
-## 使い方
+Charts how a Claude Code session and its subagents spent tokens and cost, as a stacked bar chart in the browser.
+
+## Usage
+
+### Standalone HTML
+
+Open [https://nowsprinting.github.io/claude-session-token-chart/](https://nowsprinting.github.io/claude-session-token-chart/) in a browser, or download [skills/token-chart/assets/index.html](skills/token-chart/assets/index.html) and open it.
+Then drag and drop a session's .jsonl file under `~/.claude/projects/` and the folder of the same name onto the page.
 
 ### Claude Code plugin
+
+Install the plugin:
 
 ```
 /plugin marketplace add nowsprinting/claude-session-token-chart
 /plugin install session-token-chart@nowsprinting-claude-session-token-chart
 ```
 
-`/token-chart` でカレントセッション、`/token-chart <セッションやサブエージェントの指定>` で指定したもののチャートをブラウザで開く。
+Open the chart of the current session in the default browser:
 
-### HTML 単体
+```
+/token-chart
+```
 
-[skills/token-chart/assets/index.html](skills/token-chart/assets/index.html) をブラウザで開いて、セッションの .jsonl と同じ名前のフォルダをドロップする。
+Open the chart of a specific session or subagent:
 
-## 棒グラフの分け方
+```
+/token-chart <description of a session or subagent>
+```
 
-### デフォルト表示
+## Chart specification
 
-- メインエージェントは、ユーザーの入力と、ターンの途中の text が出たところで区切って1本ずつ
-- サブエージェントも同じく、途中の text が出たところで区切って1本ずつ
-- 全部の棒を開始時刻の順に並べる。ただしサブエージェントの棒はサブエージェントの開始時刻の位置にまとめて並べる
+### Segment height
 
-### Split into API requests
+- Default: the number of tokens
+- Turn on "Show estimated cost (USD)": the number of tokens multiplied by the model's unit price (USD)
 
-- メインもサブも、API リクエスト（`message.id`）1つで1本にバラすモード
-- advisor の分はそれを呼んだリクエストの棒に積む
-- サブエージェントのリクエストはサブエージェントの開始時刻の位置にまとめて並べる
+### Bar unit
 
-## Tip
+- Default: a bar ends at each user prompt and each time the agent returns `TEXT`; each subagent has its own bars
+- Turn on "Split into API requests": one bar per API request, or one bar per iteration when the request has several iterations (e.g., when the advisor runs)
 
-- ターンおよびサブエージェント途中で大きい `cache_creation_input_tokens` があるときは、プロンプトキャッシュが失われている
-- `input_tokens` は通常ほぼ無視できるが、advisorが動くとそれなりに使う（つまり視認できる `input_tokens` はadvisor）
+In both modes the bars are in chronological order, except that a subagent's bars are grouped at the subagent's start time.
+
+The gray lines under the bars show the span of each subagent (upper line) and each turn (lower line).
+Hover over a bar or a line to see its summary.
+
+## Tips
+
+- `input_tokens` is usually negligible but grows when the advisor runs, so most visible `input_tokens` come from the advisor.
+- With "Split into API requests", a bar that shrinks as a whole in the middle of one agent means compaction ran.
+- With "Split into API requests", a bar of about the same height whose `cache_read_input_tokens` turns into `cache_creation_input_tokens` in the middle of one agent means the prompt cache was lost.
 
 ## Notes
 
-- モデルごとの単価は、2026-12-17時点の公式の [Pricing](https://platform.claude.com/docs/en/about-claude/pricing) ページの数字をそのまま HTML に書いてる。料金が変わったら `PRICE` を直すこと
-- fast mode の2倍と `inference_geo: "us"` の1.1倍も計算に入れてるが未確認
-- 棒グラフの配色は https://www.docswell.com/s/UnityJapan/ZR8RM3-2026-11-16-234500 インスパイア
+- The unit price of each model is copied from the official [Pricing](https://platform.claude.com/docs/en/about-claude/pricing) page as of 2026-12-17; update `PRICE` in the HTML when prices change.
+- The cost also includes 2x for fast mode and 1.1x for `inference_geo: "us"`, which are not yet verified.
+- The chart's colors are inspired by [https://www.docswell.com/s/UnityJapan/ZR8RM3-2026-11-16-234500](https://www.docswell.com/s/UnityJapan/ZR8RM3-2026-11-16-234500).
