@@ -5,6 +5,8 @@ Usage: embed.py <session id | path to the session's .jsonl>
 """
 import glob, json, os, subprocess, sys, tempfile
 
+if len(sys.argv) != 2:
+    sys.exit(__doc__.strip())
 arg = sys.argv[1]
 if arg.endswith('.jsonl'):
     path = os.path.abspath(os.path.expanduser(arg))
@@ -15,7 +17,8 @@ else:
         sys.exit(f'session not found: {arg}')
     path = hits[0]
 
-files = [path] + sorted(glob.glob(os.path.join(path[:-len('.jsonl')], 'subagents', '*')))
+# Recursive like a dropped folder: workflow subagents sit under subagents/workflows/<run>/.
+files = [path] + sorted(glob.glob(os.path.join(path[:-len('.jsonl')], 'subagents', '**', '*'), recursive=True))
 embed = [{'name': os.path.basename(f), 'text': open(f, encoding='utf-8').read()}
          for f in files if f.endswith(('.jsonl', '.meta.json'))]
 page = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'index.html'), encoding='utf-8').read()
