@@ -1,5 +1,20 @@
 # Claude Session Token Chart
 
+## 使い方
+
+### Claude Code plugin
+
+```
+/plugin marketplace add nowsprinting/claude-session-token-chart
+/plugin install session-token-chart@nowsprinting-claude-session-token-chart
+```
+
+`/token-chart` でカレントセッション、`/token-chart <session id または .jsonl のパス>` で指定したセッションのチャートをブラウザで開く。
+
+### HTML 単体
+
+[skills/token-chart/index.html](skills/token-chart/index.html) をブラウザで開いて、セッションの .jsonl と同じ名前のフォルダをドロップする。
+
 ## 棒グラフの分け方
 
 ### デフォルト表示

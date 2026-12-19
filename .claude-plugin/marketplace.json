@@ -1,0 +1,13 @@
+{
+  "name": "nowsprinting-claude-session-token-chart",
+  "owner": {
+    "name": "Koji Hasegawa",
+    "url": "https://github.com/nowsprinting"
+  },
+  "plugins": [
+    {
+      "name": "session-token-chart",
+      "source": "./"
+    }
+  ]
+}

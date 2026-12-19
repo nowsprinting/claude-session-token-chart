@@ -407,6 +407,8 @@ if (typeof document !== 'undefined') {
       await load(got.length ? await filesFromHandles(got) : files);
     })();
   });
+  // EMBED is defined by scripts/embed.py, which writes a copy of this page with a session in it.
+  if (typeof EMBED !== 'undefined') guard(load)(EMBED.map(f => new File([f.text], f.name)));
 
 }
 </script>

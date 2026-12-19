@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""Write a copy of the token chart with a session embedded, and open it in the browser.
+
+Usage: embed.py <session id | path to the session's .jsonl>
+"""
+import glob, json, os, subprocess, sys, tempfile
+
+arg = sys.argv[1]
+if arg.endswith('.jsonl'):
+    path = os.path.abspath(os.path.expanduser(arg))
+else:
+    root = os.environ.get('CLAUDE_CONFIG_DIR', os.path.expanduser('~/.claude'))
+    hits = glob.glob(os.path.join(root, 'projects', '*', arg + '.jsonl'))
+    if not hits:
+        sys.exit(f'session not found: {arg}')
+    path = hits[0]
+
+files = [path] + sorted(glob.glob(os.path.join(path[:-len('.jsonl')], 'subagents', '*')))
+embed = [{'name': os.path.basename(f), 'text': open(f, encoding='utf-8').read()}
+         for f in files if f.endswith(('.jsonl', '.meta.json'))]
+page = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'index.html'), encoding='utf-8').read()
+# '<' is escaped so a "</script>" inside the session cannot close the tag.
+data = json.dumps(embed).replace('<', '\\u003c')
+page = page.replace('<script>', f'<script>const EMBED = {data};</script>\n<script>', 1)
+out = os.path.join(tempfile.gettempdir(), f'token-chart-{os.path.basename(path)[:-len(".jsonl")]}.html')
+with open(out, 'w', encoding='utf-8') as f:
+    f.write(page)
+subprocess.run(['open', out], check=True)
+print(out)
