@@ -35,12 +35,12 @@ Open the chart of a specific session or subagent:
 ### Segment height
 
 - Default: the number of tokens
-- Turn on "Show estimated cost (USD)": the number of tokens multiplied by the model's unit price (USD)
+- Turn on **Show estimated cost (USD)**: the number of tokens multiplied by the model's unit price (USD)
 
 ### Bar unit
 
 - Default: a bar ends at each user prompt and each time the agent returns `TEXT`; each subagent has its own bars
-- Turn on "Split into API requests": one bar per API request, or one bar per iteration when the request has several iterations (e.g., when the advisor runs)
+- Turn on **Split into API requests**: one bar per API request, or one bar per iteration when the request has several iterations (e.g., when the advisor runs)
 
 In both modes the bars are in chronological order, except that a subagent's bars are grouped at the subagent's start time.
 
