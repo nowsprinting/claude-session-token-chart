@@ -39,8 +39,8 @@ Open the chart of a specific session or subagent:
 
 ### Bar unit
 
-- Default: a bar ends at each user prompt and each time the agent returns `TEXT`; each subagent has its own bars
-- Turn on **Split into API requests**: one bar per API request, or one bar per iteration when the request has several iterations (e.g., when the advisor runs)
+- Default: a bar ends at each prompt and each time Claude shows text; each subagent has its own bars
+- Turn on **Split into requests**: one bar per request, or one bar per iteration when the request has several iterations (e.g., when the advisor runs)
 
 In both modes the bars are in chronological order, except that a subagent's bars are grouped at the subagent's start time.
 
@@ -49,9 +49,9 @@ Hover over a bar or a line to see its summary.
 
 ## Tips
 
-- `input_tokens` is usually negligible but grows when the advisor runs, so most visible `input_tokens` come from the advisor.
-- With "Split into API requests", a bar that shrinks as a whole in the middle of one agent means compaction ran.
-- With "Split into API requests", a bar of about the same height whose `cache_read_input_tokens` turns into `cache_creation_input_tokens` in the middle of one agent means the prompt cache was lost.
+- Base input tokens are usually negligible but grow when the advisor runs, so most visible base input tokens come from the advisor.
+- With "Split into requests", a bar that shrinks as a whole in the middle of one agent means compaction ran.
+- With "Split into requests", a bar of about the same height whose cache read tokens turn into cache write tokens in the middle of one agent means the prompt cache was lost.
 
 ## Notes
 

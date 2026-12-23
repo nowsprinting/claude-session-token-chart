@@ -49,7 +49,7 @@
   <header>
     <div>
       <label class="toggle"><input id="cost" type="checkbox"> Show estimated cost (USD)</label>
-      <label class="toggle"><input id="split" type="checkbox"> Split into API requests</label>
+      <label class="toggle"><input id="split" type="checkbox"> Split into requests</label>
     </div>
     <div id="side">
       <table id="totals"></table>
@@ -63,8 +63,8 @@
 <script>
 // Stack order bottom→top (cheapest unit price first)
 const KEYS = ['cache_read', 'input', 'w5m', 'w1h', 'output'];
-const FIELD = { cache_read: 'cache_read_input_tokens', input: 'input_tokens',
-  w5m: 'cache_creation_input_tokens (5m)', w1h: 'cache_creation_input_tokens (1h)', output: 'output_tokens' };
+const LABEL = { cache_read: 'Cache read tokens', input: 'Base input tokens',
+  w5m: '5-minute cache write tokens', w1h: '1-hour cache write tokens', output: 'Output tokens' };
 // USD per million tokens: [input, 5m write, 1h write, cache read, output]
 // from https://platform.claude.com/docs/en/about-claude/pricing as of 2026-12-23
 const P = (i, w5, w1, r, o) => [i, w5, w1, r, o];
@@ -127,13 +127,13 @@ function isPrompt(l) {
   return !!t && !t.startsWith('[Request interrupted') && !t.startsWith('<task-notification>');
 }
 
-const newSeg = (kind, ts, user) => ({ kind, start: ts, end: ts, user, text: '', resp: new Map(), models: new Set(), advisors: new Set(), efforts: new Set() });
-// One response spans several lines (one content block each) sharing message.id.
-function addResp(s, l) {
+const newStretch = (kind, ts, user) => ({ kind, start: ts, end: ts, user, text: '', reqs: new Map(), models: new Set(), advisors: new Set(), efforts: new Set() });
+// One request spans several lines (one content block each) sharing message.id.
+function addRequest(s, l) {
   const id = l.message.id || l.uuid;
-  let r = s.resp.get(id);
-  if (!r) s.resp.set(id, r = { kind: s.kind, seg: s, start: l.timestamp, end: l.timestamp, blocks: [], models: new Set(), advisors: new Set(), efforts: new Set() });
-  r.msg = l.message; // later lines of one response carry the final usage
+  let r = s.reqs.get(id);
+  if (!r) s.reqs.set(id, r = { kind: s.kind, stretch: s, start: l.timestamp, end: l.timestamp, blocks: [], models: new Set(), advisors: new Set(), efforts: new Set() });
+  r.msg = l.message; // later lines of one request carry the final usage
   r.end = later(r.end, l.timestamp);
   if (Array.isArray(l.message.content)) r.blocks.push(...l.message.content);
   for (const t of [s, r]) {
@@ -144,11 +144,11 @@ function addResp(s, l) {
 const later = (a, b) => (a > b ? a : b);
 const byStart = (a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0);
 
-// One bar per stretch ending in a response that shows text.
-function splitByText(ls, segs, mk, onPrompt) {
+// One bar per stretch ending in a request that shows text.
+function splitByText(ls, stretches, mk, onPrompt) {
   const owner = new Map();
   let cur = null, closeOnNext = false;
-  const close = () => { if (cur && cur.resp.size) segs.push(cur); cur = null; closeOnNext = false; };
+  const close = () => { if (cur && cur.reqs.size) stretches.push(cur); cur = null; closeOnNext = false; };
   for (const l of ls) {
     if (onPrompt && isPrompt(l)) { close(); cur = onPrompt(l); continue; }
     if (l.type !== 'assistant' || !l.message) { if (cur) cur.end = later(cur.end, l.timestamp); continue; }
@@ -159,7 +159,7 @@ function splitByText(ls, segs, mk, onPrompt) {
       if (!cur) cur = mk(l.timestamp);
       s = cur; owner.set(id, s);
     }
-    addResp(s, l);
+    addRequest(s, l);
     s.end = later(s.end, l.timestamp);
     const t = textOf(l.message.content);
     if (t.trim()) { s.text = s.text ? s.text + '\n' + t : t; if (s === cur) closeOnNext = true; }
@@ -171,7 +171,7 @@ const zeros = () => Object.fromEntries(KEYS.map(k => [k, 0]));
 function keepAgentsTogether(xs) {
   const byAgent = new Map(), units = [];
   for (const x of xs) {
-    const a = (x.seg || x).agent;
+    const a = (x.stretch || x).agent;
     if (!a) { units.push({ start: x.start, xs: [x] }); continue; }
     if (!byAgent.has(a)) units.push(byAgent.set(a, { start: a.start, xs: [] }).get(a));
     byAgent.get(a).xs.push(x);
@@ -179,7 +179,7 @@ function keepAgentsTogether(xs) {
   return units.sort(byStart).flatMap(u => u.xs);
 }
 
-function buildSegments(lines, metas) {
+function buildStretches(lines, metas) {
   const seenUuid = new Set(), groups = new Map();
   for (const l of lines) {
     if ((l.type !== 'user' && l.type !== 'assistant') || !l.timestamp) continue;
@@ -188,35 +188,35 @@ function buildSegments(lines, metas) {
     if (!groups.has(g)) groups.set(g, []);
     groups.get(g).push(l);
   }
-  const segs = [];
+  const stretches = [];
   let turnNo = 0;
   for (const [g, ls] of groups) {
     if (g.startsWith('agent:')) {
       const id = g.slice(6), meta = metas[id] || {};
-      const agent = Object.assign(newSeg('subagent', ls[0].timestamp, ''), { tok: zeros(), usd: zeros() });
+      const agent = Object.assign(newStretch('subagent', ls[0].timestamp, ''), { tok: zeros(), usd: zeros() });
       agent.text = meta.description || '(no .meta.json) agent-' + id;
       for (const l of ls) agent.end = later(agent.end, l.timestamp);
-      splitByText(ls, segs, ts => Object.assign(newSeg('subagent', ts, ''), { agent }));
+      splitByText(ls, stretches, ts => Object.assign(newStretch('subagent', ts, ''), { agent }));
       continue;
     }
     turnNo++;
     let user = '';
-    const mk = ts => Object.assign(newSeg('main', ts, user), { turn: turnNo });
-    splitByText(ls, segs, mk, l => { turnNo++; user = textOf(l.message.content); return mk(l.timestamp); });
+    const mk = ts => Object.assign(newStretch('main', ts, user), { turn: turnNo });
+    splitByText(ls, stretches, mk, l => { turnNo++; user = textOf(l.message.content); return mk(l.timestamp); });
   }
   const agents = [...groups.keys()].filter(g => g.startsWith('agent:')).length;
   const spawned = lines.some(l => !l.isSidechain && l.type === 'assistant' && Array.isArray(l.message && l.message.content)
     && l.message.content.some(b => b.type === 'tool_use' && (b.name === 'Agent' || b.name === 'Task')));
   const unknown = new Set();
-  for (const s of segs) {
+  for (const s of stretches) {
     s.tok = Object.fromEntries(KEYS.map(k => [k, 0]));
     s.usd = Object.fromEntries(KEYS.map(k => [k, 0]));
-    for (const r of s.resp.values()) {
+    for (const r of s.reqs.values()) {
       r.tok = Object.fromEntries(KEYS.map(k => [k, 0]));
       r.usd = Object.fromEntries(KEYS.map(k => [k, 0]));
       const parts = usageParts(r.msg);
       // Iterations run inside the request and carry no times, so each takes the request's times.
-      r.iters = parts.length > 1 ? parts.map((p, j) => ({ kind: s.kind, seg: s, start: r.start, end: r.end, msg: r.msg, blocks: r.blocks,
+      r.iters = parts.length > 1 ? parts.map((p, j) => ({ kind: s.kind, stretch: s, start: r.start, end: r.end, msg: r.msg, blocks: r.blocks,
         it: j + 1, its: parts.length, type: p.type, models: new Set(p.model && p.model !== '<synthetic>' ? [p.model] : []),
         advisors: new Set(), efforts: p.advisor ? new Set() : r.efforts, tok: zeros(), usd: zeros() })) : null;
       parts.forEach((p, j) => {
@@ -229,12 +229,12 @@ function buildSegments(lines, metas) {
     for (const k of KEYS) { s.agent.tok[k] += s.tok[k]; s.agent.usd[k] += s.usd[k]; }
     for (const f of ['models', 'advisors', 'efforts']) for (const v of s[f]) s.agent[f].add(v);
   }
-  segs.sort(byStart);
-  // Turn: main segments from one prompt to the next, plus the subagents started in between.
+  stretches.sort(byStart);
+  // Turn: main stretches from one prompt to the next, plus the subagents started in between.
   const turns = [];
   let turn = null;
-  for (const s of segs) {
-    if (s.kind === 'main' && (!turn || turn.no !== s.turn)) turns.push(turn = Object.assign(newSeg('turn', s.start, s.user), { no: s.turn,
+  for (const s of stretches) {
+    if (s.kind === 'main' && (!turn || turn.no !== s.turn)) turns.push(turn = Object.assign(newStretch('turn', s.start, s.user), { no: s.turn,
       tok: Object.fromEntries(KEYS.map(k => [k, 0])), usd: Object.fromEntries(KEYS.map(k => [k, 0])) }));
     if (!turn) continue;
     // A subagent's later bars may start after the next prompt, yet belong to the turn that started it.
@@ -245,15 +245,15 @@ function buildSegments(lines, metas) {
     for (const k of KEYS) { t.tok[k] += s.tok[k]; t.usd[k] += s.usd[k]; }
     for (const f of ['models', 'advisors', 'efforts']) for (const v of s[f]) t[f].add(v);
   }
-  const reqs = keepAgentsTogether(segs.flatMap(s => {
-    const rs = [...s.resp.values()].sort(byStart);
+  const reqs = keepAgentsTogether(stretches.flatMap(s => {
+    const rs = [...s.reqs.values()].sort(byStart);
     // A request with iterations shows one bar per iteration, numbered as that one request.
     return rs.flatMap((r, i) => (r.iters || [r]).map(x => Object.assign(x, { n: i + 1, of: rs.length, user: s.user, text: s.text })));
   }));
-  return { segs: keepAgentsTogether(segs), reqs, turns, unknown, agents, missingAgents: spawned && !agents };
+  return { stretches: keepAgentsTogether(stretches), reqs, turns, unknown, agents, missingAgents: spawned && !agents };
 }
 
-if (typeof module !== 'undefined') module.exports = { buildSegments, KEYS };
+if (typeof module !== 'undefined') module.exports = { buildStretches, KEYS };
 
 if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
@@ -277,19 +277,19 @@ if (typeof document !== 'undefined') {
   }
 
   function render() {
-    const { segs, unknown } = data;
+    const { stretches, unknown } = data;
     const totalsOrder = ['output', 'w1h', 'w5m', 'input', 'cache_read'];
-    const tot = Object.fromEntries(KEYS.map(k => [k, segs.reduce((a, s) => a + val(s, k), 0)]));
+    const tot = Object.fromEntries(KEYS.map(k => [k, stretches.reduce((a, s) => a + val(s, k), 0)]));
     $('totals').innerHTML = totalsOrder.map(k =>
-      `<tr><td><span class="sw" style="background:${color(k)}"></span>${FIELD[k]}</td><td class="v">${fmt(tot[k])}</td></tr>`).join('')
+      `<tr><td><span class="sw" style="background:${color(k)}"></span>${LABEL[k]}</td><td class="v">${fmt(tot[k])}</td></tr>`).join('')
       + `<tr class="total"><td>total</td><td class="v">${fmt(KEYS.reduce((a, k) => a + tot[k], 0))}</td></tr>`;
     $('warn').textContent = [
       data.missingAgents ? 'サブエージェントの jsonl が読み込まれてないよ（セッションのフォルダもドロップしてね）' : '',
       isCost() && unknown.size ? `単価が不明なモデル（0 で計算）: ${[...unknown].join(', ')}` : '',
     ].filter(Boolean).join(' / ');
-    $('legend').innerHTML = KEYS.map(k => `<span><span class="sw" style="background:${color(k)}"></span>${FIELD[k]}</span>`).join('');
+    $('legend').innerHTML = KEYS.map(k => `<span><span class="sw" style="background:${color(k)}"></span>${LABEL[k]}</span>`).join('');
 
-    const bars = $('split').checked ? data.reqs : segs;
+    const bars = $('split').checked ? data.reqs : stretches;
     items = [...bars];
     const H = 420, padL = 56, padB = 24, padT = 8;
     const avail = $('scroll').clientWidth - padL;
@@ -309,7 +309,7 @@ if (typeof document !== 'undefined') {
     };
     bars.forEach((s, i) => {
       const x = padL + i * slot + (slot - barW) / 2;
-      const owner = s.seg || s;
+      const owner = s.stretch || s;
       extend(0, owner.agent, i);
       extend(1, owner.turnOf, i);
       let acc = 0, rects = '';
@@ -335,23 +335,23 @@ if (typeof document !== 'undefined') {
   function tipHtml(s) {
     const rows = [];
     let req = '';
-    if (s.seg) {
+    if (s.stretch) {
       const blocks = s.blocks.map(b => (b.type === 'tool_use' ? b.name : b.type)).join(' → ') || '(no content)';
       const it = s.its ? ` · ITERATION ${s.it} / ${s.its} (${s.type})` : '';
       req = `<div class="k">REQUEST ${s.n} / ${s.of}${esc(it)}</div><div class="msg">${esc(blocks + (s.msg.stop_reason ? ' · ' + s.msg.stop_reason : ''))}</div>`;
     }
-    const agent = (s.seg || s).agent;
+    const agent = (s.stretch || s).agent;
     if (s.kind === 'subagent') rows.push(`<div class="k">subagent</div><div class="msg">${esc((agent || s).text)}</div>`, req);
-    else rows.push(`<div class="k">USER</div><div class="msg">${esc(cut(oneLine((s.user || '').replace(/<command-message>[\s\S]*?<\/command-message>|<\/?[A-Za-z][\w-]*(?:\s[^>]*)?>/g, '')), 400))}</div>`, req);
-    // TEXT belongs to the segment's last request, so the requests before it would show text they did not produce.
+    else rows.push(`<div class="k">PROMPT</div><div class="msg">${esc(cut(oneLine((s.user || '').replace(/<command-message>[\s\S]*?<\/command-message>|<\/?[A-Za-z][\w-]*(?:\s[^>]*)?>/g, '')), 400))}</div>`, req);
+    // TEXT belongs to the stretch's last request, so the requests before it would show text they did not produce.
     // The subagent line has no TEXT of its own: its description stands in for it.
-    if ((s.kind !== 'subagent' || agent) && (!s.seg || s.n === s.of) && (!s.its || s.it === s.its)) rows.push(`<div class="k">TEXT</div><div class="msg">${esc(cut(oneLine(s.text || '(none)'), 400))}</div>`);
+    if ((s.kind !== 'subagent' || agent) && (!s.stretch || s.n === s.of) && (!s.its || s.it === s.its)) rows.push(`<div class="k">TEXT</div><div class="msg">${esc(cut(oneLine(s.text || '(none)'), 400))}</div>`);
     const kv = [['start', new Date(s.start).toLocaleString()], ['duration', dur(new Date(s.end) - new Date(s.start))],
       ['model', [...s.models].join(', ')]];
     if (s.advisors.size) kv.push(['advisor', [...s.advisors].join(', ')]);
     if (s.efforts.size) kv.push(['effort', [...s.efforts].join(', ')]);
     rows.push(kv.map(([k, v]) => `<div><span class="k">${k}</span> ${esc(v)}</div>`).join(''));
-    rows.push('<table>' + [...KEYS].reverse().map(k => `<tr><td><span class="sw" style="background:${color(k)}"></span>${FIELD[k]}</td><td class="v">${fmt(val(s, k))}</td></tr>`).join('')
+    rows.push('<table>' + [...KEYS].reverse().map(k => `<tr><td><span class="sw" style="background:${color(k)}"></span>${LABEL[k]}</td><td class="v">${fmt(val(s, k))}</td></tr>`).join('')
       + `<tr class="total"><td>total</td><td class="v">${fmt(sum(s))}</td></tr></table>`);
     return rows.join('');
   }
@@ -381,8 +381,8 @@ if (typeof document !== 'undefined') {
         for (const line of (await f.text()).split('\n')) { if (line.trim()) try { lines.push(JSON.parse(line)); } catch {} }
       }
     }
-    data = buildSegments(lines, metas);
-    if (!data.segs.length) { status('API レスポンスが見つからなかったよ'); return; }
+    data = buildStretches(lines, metas);
+    if (!data.stretches.length) { status('request が見つからなかったよ'); return; }
     status('');
     document.body.classList.add('loaded');
     render();
