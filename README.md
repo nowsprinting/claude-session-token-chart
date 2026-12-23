@@ -55,6 +55,6 @@ Hover over a bar or a line to see its summary.
 
 ## Notes
 
-- The unit price of each model is copied from the official [Pricing](https://platform.claude.com/docs/en/about-claude/pricing) page as of 2026-12-17; update `PRICE` in the HTML when prices change.
+- The unit price of each model is copied from the official [Pricing](https://platform.claude.com/docs/en/about-claude/pricing) page as of 2026-12-23; update `PRICE` in the HTML when prices change.
 - The cost also includes 2x for fast mode and 1.1x for `inference_geo: "us"`, which are not yet verified.
 - The chart's colors are inspired by [www.docswell.com/s/UnityJapan/ZR8RM3-2026-11-16-234500](https://www.docswell.com/s/UnityJapan/ZR8RM3-2026-11-16-234500).
