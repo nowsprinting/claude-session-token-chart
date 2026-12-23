@@ -36,6 +36,8 @@ _Avoid_: Reply, answer, assistant message, response text
 
 **Stretch**:
 The consecutive requests of the main conversation or of one subagent that end with a request showing text; a prompt also starts a new stretch.
+The default unit of a bar.
+A thinking block does not end a stretch: a transcript usually stores it empty, so a progress update cannot be told apart from reasoning.
 _Avoid_: Segment, step
 
 ### Token usage
@@ -70,7 +72,7 @@ Tokens the model generated (`output_tokens`).
 ### Chart
 
 **Bar**:
-One stretch, or with **Split into API requests** on, one request or one iteration.
+One stretch, or with **Split into requests** on, one request or one iteration.
 
 **Segment**:
 One colored part of a bar, showing one token kind.
