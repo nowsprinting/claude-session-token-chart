@@ -119,12 +119,14 @@ function partCost(p, unknown) {
 
 const textOf = c => typeof c === 'string' ? c : Array.isArray(c) ? c.filter(b => b.type === 'text').map(b => b.text).join('\n') : '';
 function isPrompt(l) {
-  if (l.type !== 'user' || l.isMeta || l.toolUseResult !== undefined) return false;
+  // A compaction summary is the harness replacing the earlier conversation, not a new prompt.
+  if (l.type !== 'user' || l.isMeta || l.isCompactSummary || l.toolUseResult !== undefined) return false;
   const c = l.message && l.message.content;
   if (Array.isArray(c) && c.some(b => b.type === 'tool_result')) return false;
   const t = textOf(c);
   // A task notification is the harness waking the agent for a finished background task, not a new prompt.
-  return !!t && !t.startsWith('[Request interrupted') && !t.startsWith('<task-notification>');
+  // A local command and its output run without a request; its line has the name first, a skill's has the message first.
+  return !!t && !/^(\[Request interrupted|<task-notification>|<command-name>|<local-command-)/.test(t);
 }
 
 const newStretch = (kind, ts, user) => ({ kind, start: ts, end: ts, user, text: '', reqs: new Map(), nreq: 0, models: new Set(), advisors: new Set(), efforts: new Set() });
