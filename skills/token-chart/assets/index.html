@@ -161,7 +161,8 @@ function splitByText(ls, stretches, mk, onPrompt) {
       if (!cur) cur = mk(l.timestamp);
       s = cur; owner.set(id, s);
     }
-    addRequest(s, l);
+    // A <synthetic> line is the harness's own message, such as an API error: no request made it, yet its text tells why the stretch stopped.
+    if (l.message.model !== '<synthetic>') addRequest(s, l);
     s.end = later(s.end, l.timestamp);
     const t = textOf(l.message.content);
     if (t.trim()) { s.text = s.text ? s.text + '\n' + t : t; if (s === cur) closeOnNext = true; }
