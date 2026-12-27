@@ -127,7 +127,7 @@ function isPrompt(l) {
   return !!t && !t.startsWith('[Request interrupted') && !t.startsWith('<task-notification>');
 }
 
-const newStretch = (kind, ts, user) => ({ kind, start: ts, end: ts, user, text: '', reqs: new Map(), models: new Set(), advisors: new Set(), efforts: new Set() });
+const newStretch = (kind, ts, user) => ({ kind, start: ts, end: ts, user, text: '', reqs: new Map(), nreq: 0, models: new Set(), advisors: new Set(), efforts: new Set() });
 // One request spans several lines (one content block each) sharing message.id.
 function addRequest(s, l) {
   const id = l.message.id || l.uuid;
@@ -225,7 +225,9 @@ function buildStretches(lines, metas) {
         for (const k of KEYS) { t.tok[k] += p.tok[k]; t.usd[k] += c[k]; s.tok[k] += p.tok[k]; s.usd[k] += c[k]; }
       });
     }
+    s.nreq = s.reqs.size;
     if (!s.agent) continue;
+    s.agent.nreq += s.nreq;
     for (const k of KEYS) { s.agent.tok[k] += s.tok[k]; s.agent.usd[k] += s.usd[k]; }
     for (const f of ['models', 'advisors', 'efforts']) for (const v of s[f]) s.agent[f].add(v);
   }
@@ -242,6 +244,7 @@ function buildStretches(lines, metas) {
     s.turnOf = t;
     if (s.kind === 'main' && s.text) t.text = s.text;
     t.end = later(t.end, s.end);
+    t.nreq += s.nreq;
     for (const k of KEYS) { t.tok[k] += s.tok[k]; t.usd[k] += s.usd[k]; }
     for (const f of ['models', 'advisors', 'efforts']) for (const v of s[f]) t[f].add(v);
   }
@@ -350,6 +353,7 @@ if (typeof document !== 'undefined') {
       ['model', [...s.models].join(', ')]];
     if (s.advisors.size) kv.push(['advisor', [...s.advisors].join(', ')]);
     if (s.efforts.size) kv.push(['effort', [...s.efforts].join(', ')]);
+    if (!s.stretch) kv.push(['requests', s.nreq]);
     rows.push(kv.map(([k, v]) => `<div><span class="k">${k}</span> ${esc(v)}</div>`).join(''));
     rows.push('<table>' + [...KEYS].reverse().map(k => `<tr><td><span class="sw" style="background:${color(k)}"></span>${LABEL[k]}</td><td class="v">${fmt(val(s, k))}</td></tr>`).join('')
       + `<tr class="total"><td>total</td><td class="v">${fmt(sum(s))}</td></tr></table>`);
