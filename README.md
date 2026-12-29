@@ -2,7 +2,11 @@
 
 Charts how a Claude Code session and its subagents spent tokens and cost, as a stacked bar chart in the browser.
 
+![](images/token-chart.png)
+
 ## Usage
+
+Use the standalone HTML to view a session without installing anything, or the plugin to open the chart from within Claude Code.
 
 ### Standalone HTML
 
@@ -37,10 +41,14 @@ Open the chart of a specific session or subagent:
 - Default: the number of tokens
 - Turn on **Show estimated cost (USD)**: the number of tokens multiplied by the model's unit price (USD)
 
+![](images/token-chart-cost.png)
+
 ### Bar unit
 
 - Default: a bar ends at each prompt and each time Claude shows text; each subagent has its own bars
 - Turn on **Split into requests**: one bar per request, or one bar per iteration when the request has several iterations (e.g., when the advisor runs)
+
+![](images/token-chart-request.png)
 
 In both modes the bars are in chronological order, except that a subagent's bars are grouped at the subagent's start time.
 
