@@ -47,11 +47,25 @@ In both modes the bars are in chronological order, except that a subagent's bars
 The gray lines under the bars show the span of each subagent (upper line) and each turn (lower line).
 Hover over a bar or a line to see its summary.
 
-## Tips
+![](images/summary-lines.png)
 
-- Base input tokens are usually negligible but grow when the advisor runs, so most visible base input tokens come from the advisor.
-- With "Split into requests", a bar that shrinks as a whole in the middle of one agent means compaction ran.
-- With "Split into requests", a bar of about the same height whose cache read tokens turn into cache write tokens in the middle of one agent means the prompt cache was lost.
+## Reading the chart
+
+### Compaction
+
+With **Split into requests** on, a bar that shrinks as a whole in the middle of the main conversation or of one subagent means compaction ran.
+
+![](images/compaction.png)
+
+### Prompt cache expired
+
+With **Split into requests** on, a bar of about the same height as its neighbors whose cache read tokens turn into cache write tokens means the prompt cache expired.
+
+![](images/advisor-and-cache-expired.png)
+
+### Advisor
+
+Base input tokens are usually negligible but grow when the advisor runs, so most visible base input tokens come from the advisor.
 
 ## Notes
 
