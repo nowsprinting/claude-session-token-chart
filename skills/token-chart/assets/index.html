@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- Copyright (c) 2026 Koji Hasegawa. Licensed under the MIT License. -->
-<html lang="ja">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <title>Claude Session Token Chart</title>
@@ -44,7 +44,7 @@
 </head>
 <body>
 <div id="bar"><span id="status" role="status"></span></div>
-<div id="drop">セッションの .jsonl と、同じ名前のフォルダ（subagents/ が入ってるもの）をここにドロップ</div>
+<div id="drop"></div>
 <div id="app">
   <header>
     <div>
@@ -268,6 +268,11 @@ if (typeof document !== 'undefined') {
   // The tooltip clamps to two lines, so line breaks would waste them.
   const oneLine = s => s.replace(/\s*\n\s*/g, ' ').trim();
   const color = k => `var(--${k})`;
+  const ja = /^ja\b/i.test(navigator.language);
+  const msg = (j, e) => (ja ? j : e);
+  document.documentElement.lang = msg('ja', 'en');
+  $('drop').textContent = msg('セッションの .jsonl と、同じ名前のフォルダ（subagents/ が入ってるもの）をここにドロップ',
+    'Drop a session\'s .jsonl and its folder of the same name (the one with subagents/) here');
   let data = null, items = []; // tooltip targets: bars, then the lines under them
 
   const isCost = () => $('cost').checked;
@@ -290,8 +295,9 @@ if (typeof document !== 'undefined') {
       `<tr><td><span class="sw" style="background:${color(k)}"></span>${LABEL[k]}</td><td class="v">${fmt(tot[k])}</td></tr>`).join('')
       + `<tr class="total"><td>total</td><td class="v">${fmt(KEYS.reduce((a, k) => a + tot[k], 0))}</td></tr>`;
     $('warn').textContent = [
-      data.missingAgents ? 'サブエージェントの jsonl が読み込まれてないよ（セッションのフォルダもドロップしてね）' : '',
-      isCost() && unknown.size ? `単価が不明なモデル（0 で計算）: ${[...unknown].join(', ')}` : '',
+      data.missingAgents ? msg('サブエージェントの jsonl が読み込まれてないよ（セッションのフォルダもドロップしてね）',
+        'Subagent .jsonl files are not loaded (drop the session folder too)') : '',
+      isCost() && unknown.size ? `${msg('単価が不明なモデル（0 で計算）', 'Models with unknown pricing (counted as 0)')}: ${[...unknown].join(', ')}` : '',
     ].filter(Boolean).join(' / ');
     $('legend').innerHTML = KEYS.map(k => `<span><span class="sw" style="background:${color(k)}"></span>${LABEL[k]}</span>`).join('');
 
@@ -389,7 +395,7 @@ if (typeof document !== 'undefined') {
       }
     }
     data = buildStretches(lines, metas);
-    if (!data.stretches.length) { status('request が見つからなかったよ'); return; }
+    if (!data.stretches.length) { status(msg('request が見つからなかったよ', 'No requests found')); return; }
     status('');
     document.body.classList.add('loaded');
     render();
